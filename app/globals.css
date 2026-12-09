@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/*
+  Tailwind CSS v4 theme. Tokens defined here are available as utilities
+  (bg-surface, text-foreground, font-sans, and so on).
+*/
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-surface: #f8fafc;
+  --color-foreground: #0f172a;
+  --color-muted: #64748b;
+  --color-border: #e2e8f0;
+  --color-header: #ffffff;
+  --animate-task-enter: task-enter 220ms ease-out both;
+  --animate-task-exit: task-exit 180ms ease-in both;
+}
+
+@keyframes task-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes task-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-task-enter,
+  .animate-task-exit {
+    animation: none;
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--color-surface);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+}
