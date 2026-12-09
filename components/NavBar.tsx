@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/", label: "Home" },
   { href: "/demo", label: "Demo" },
+  { href: "/api-test", label: "API Test" },
+  { href: "/api/tasks", label: "Tasks" },
 ] as const;
 
 export function NavBar() {
@@ -21,22 +23,33 @@ export function NavBar() {
           Task Manager
         </Link>
         <nav aria-label="Main">
-          <ul className="flex items-center gap-1">
+          <ul className="flex flex-wrap items-center justify-end gap-1">
             {links.map((link) => {
               const active = pathname === link.href;
+              const className = `rounded-lg px-3 py-1.5 text-sm font-medium transition duration-200 ${
+                active
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-100"
+              }`;
               return (
                 <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={active ? "page" : undefined}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-medium transition duration-200 ${
-                      active
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-700 hover:bg-slate-100"
-                    }`}
-                  >
-                    {link.label}
-                  </Link>
+                  {link.href.startsWith("/api/") ? (
+                    <a
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      className={className}
+                    >
+                      {link.label}
+                    </a>
+                  ) : (
+                    <Link
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      className={className}
+                    >
+                      {link.label}
+                    </Link>
+                  )}
                 </li>
               );
             })}
