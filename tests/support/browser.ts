@@ -1,5 +1,37 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Confirms the shared header and which nav link is current. */
+export async function expectMainNav(
+  page: Page,
+  current: "Home" | "Demo" | "API Test",
+): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Demo" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "API Test" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Tasks" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: current })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: "Task Manager" })).toBeVisible();
+}
+
+export async function openHome(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page).toHaveTitle("Task Manager");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Tasks" }),
+  ).toBeVisible();
+}
+
+export async function openApiTest(page: Page): Promise<void> {
+  await page.goto("/api-test");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "API test" }),
+  ).toBeVisible();
+}
+
 /** Opens the demo board and waits until the client list is on screen. */
 export async function openDemo(page: Page): Promise<void> {
   await page.goto("/demo");

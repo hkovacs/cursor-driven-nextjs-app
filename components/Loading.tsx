@@ -25,7 +25,7 @@ export function Loading({ label = "Loading", skeleton = false }: LoadingProps) {
   }
 
   return (
-    <span className="inline-flex items-center gap-2" role="status">
+    <span className="inline-flex items-center gap-2">
       <svg
         className="size-4 animate-spin motion-reduce:animate-none"
         viewBox="0 0 24 24"
