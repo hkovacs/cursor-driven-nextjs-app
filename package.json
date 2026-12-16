@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:api": "playwright test --project=api",
+    "test:browser": "playwright test --project=browser",
+    "test:all": "playwright test"
   },
   "dependencies": {
     "next": "15.5.29",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.7",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.20.7",
     "@types/react": "19.2.18",

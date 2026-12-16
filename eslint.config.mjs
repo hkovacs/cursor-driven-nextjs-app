@@ -18,10 +18,20 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "node_modules/**",
+      "test-results/**",
+      "playwright-report/**",
+      "blob-report/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   eslintConfigPrettier,
+  {
+    files: ["tests/**/*.ts", "playwright.config.ts"],
+    rules: {
+      // Playwright fixtures pass a callback named `use`, which is not a React hook.
+      "react-hooks/rules-of-hooks": "off",
+    },
+  },
 ];
 
 export default eslintConfig;
