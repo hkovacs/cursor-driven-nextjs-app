@@ -7,6 +7,9 @@ import { TaskPriority, type Task } from "@/types/task";
 
 type TaskStatusFilter = "completed" | "pending";
 
+/** Each instance keeps its own list, so this handler must not be cached. */
+export const dynamic = "force-dynamic";
+
 const taskPriorities = new Set<string>(Object.values(TaskPriority));
 
 /** Body accepted by POST /api/tasks. */

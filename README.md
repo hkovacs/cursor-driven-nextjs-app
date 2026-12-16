@@ -80,7 +80,7 @@ Playwright reuses a dev server that is already listening on port 3000. Otherwise
 
 ## Environment variables
 
-The app does not read environment variables at runtime. Nothing is required for `npm run dev` or a Vercel deploy.
+The running app does not read environment variables. Nothing is required for `npm run dev` or for the Vercel build. The deploy workflow uses three GitHub Actions secrets, listed under Deployment.
 
 Tests optionally read `.env.test`. Copy the sample and change the origin if the app is not on port 3000:
 
@@ -191,15 +191,57 @@ Failed requests use one body:
 
 ## Deployment
 
-The app is a standard Next.js 15 project and deploys on Vercel without extra configuration. Vercel runs the route handlers, so `/api/tasks` and the API test page work on the published site.
+Production follows the GitHub default branch, which is `master`. The workflow also deploys `main` if the branch is renamed. Pull requests from this repository get a preview deployment. Playwright, lint, and the TypeScript check run first; the deploy job starts only after that job succeeds.
 
-1. Push this repository to GitHub.
-2. In Vercel, choose **Add New Project** and import `hkovacs/cursor-driven-nextjs-app`.
-3. Leave the framework preset as Next.js. Build command: `npm run build`. Output: Next.js default.
-4. Do not add environment variables. None are required.
-5. Deploy.
+`vercel.json` selects the Next.js framework, installs with `npm ci`, and builds with `npm run build`. `package.json` asks Vercel for Node.js 22, the same version used in GitHub Actions. Production uses `next build`. Turbopack stays on the local `dev` script.
 
-The demo board still saves tasks in each visitor's browser. The API list is per serverless instance and is not a shared database, so creates on Vercel are not durable. Replace `lib/tasks.ts` with a database before treating the API as production storage.
+### One-time project setup
+
+1. From this directory, while logged in to the Vercel CLI, link a project:
+
+   ```bash
+   vercel link
+   ```
+
+2. Open `.vercel/project.json` and copy `orgId` and `projectId`. That file is gitignored.
+3. In GitHub, open **Settings → Secrets and variables → Actions** and add:
+
+   | Secret | Value |
+   | --- | --- |
+   | `VERCEL_TOKEN` | A token from [Vercel account tokens](https://vercel.com/account/tokens) |
+   | `VERCEL_ORG_ID` | `orgId` from `.vercel/project.json` |
+   | `VERCEL_PROJECT_ID` | `projectId` from `.vercel/project.json` |
+
+4. In the Vercel project, set **Settings → Git → Production Branch** to `master`.
+5. Set **Ignored Build Step** to `exit 0`. Vercel will then skip its own Git-triggered build. GitHub Actions is what deploys, and it waits for the tests. Without this, a push would start a Vercel build before Playwright finishes.
+
+Pushing to `master` runs `.github/workflows/ci.yml`, then `vercel deploy --prebuilt --prod`. Opening a pull request runs the same tests, then a preview deploy.
+
+### Custom domain
+
+1. In the Vercel project, open **Settings → Domains** and add the domain.
+2. At the DNS host, create the records Vercel shows. An apex domain uses the A record Vercel lists. A subdomain such as `www` uses a CNAME to `cname.vercel-dns.com`.
+3. Wait until Vercel reports the domain as valid. Vercel requests the certificate automatically.
+4. Choose the primary domain. Vercel can redirect the other name, such as `www`, to it.
+
+No application code changes for the domain. Preview deployments keep their `*.vercel.app` URLs.
+
+### Verify a deployment
+
+1. Confirm the **test** job is green, then the **deploy** job.
+2. Open the URL printed by `vercel deploy`.
+3. Load `/` and `/demo`. The demo board stores tasks in the browser.
+4. `POST /api/tasks` with a valid body returns `201`. `GET /api/tasks` includes that task.
+5. The API response includes `Cache-Control: no-store`.
+6. On a pull request, confirm the deploy URL is a preview and the production URL is unchanged.
+
+### Next.js 15 on Vercel
+
+`/`, `/demo`, and `/api-test` are prerendered. Their JavaScript is hashed and cached by Vercel as immutable `/_next/static` files. The task API is `force-dynamic`, and `vercel.json` sends `no-store` for `/api/*`. Next.js 15 does not cache `fetch` by default; this API does not use `fetch`. It reads an in-memory array, so each serverless instance has its own list and a new instance starts again from the sample tasks. Preview and production do not share that list.
+
+Keep the App Router on the Node runtime. Do not set `output: "export"`; that build cannot serve `GET` and `POST /api/tasks`.
+
+The demo board still saves tasks in each visitor's browser. Replace `lib/tasks.ts` with a database before treating the API as production storage.
 
 ## Project layout
 
