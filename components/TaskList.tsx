@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TaskCard } from "@/components/TaskCard";
-import type { Task } from "@/types/task";
+import { TaskPriority, type Task } from "@/types/task";
+
+export type TaskSort = "added" | "priority";
+
+const priorityRank: Record<TaskPriority, number> = {
+  [TaskPriority.High]: 0,
+  [TaskPriority.Medium]: 1,
+  [TaskPriority.Low]: 2,
+};
 
 export interface TaskListProps {
   tasks: Task[];
@@ -31,7 +39,18 @@ function tasksMatch(a: Task, b: Task): boolean {
     a.priority === b.priority &&
     a.category === b.category &&
     a.createdAt.getTime() === b.createdAt.getTime() &&
-    a.updatedAt.getTime() === b.updatedAt.getTime()
+    a.updatedAt.getTime() === b.updatedAt.getTime() &&
+    a.dueDate?.getTime() === b.dueDate?.getTime()
+  );
+}
+
+function sortTasks(tasks: Task[], sort: TaskSort): Task[] {
+  if (sort !== "priority") return tasks;
+
+  return [...tasks].sort(
+    (left, right) =>
+      priorityRank[left.priority] - priorityRank[right.priority] ||
+      left.createdAt.getTime() - right.createdAt.getTime(),
   );
 }
 
@@ -44,49 +63,58 @@ export function TaskList({
   onEdit,
   onDelete,
 }: TaskListProps) {
+  const [sort, setSort] = useState<TaskSort>("added");
+  const orderedTasks = useMemo(() => sortTasks(tasks, sort), [tasks, sort]);
   const [visibleTasks, setVisibleTasks] = useState<VisibleTask[]>(() =>
-    tasks.map((task) => ({ task, phase: "idle" })),
+    orderedTasks.map((task) => ({ task, phase: "idle" })),
   );
 
   useEffect(() => {
     setVisibleTasks((current) => {
-      const incoming = new Map(tasks.map((task) => [task.id, task]));
-      const seen = new Set<string>();
+      const currentById = new Map(current.map((item) => [item.task.id, item]));
+      const incomingIds = new Set(orderedTasks.map((task) => task.id));
       let changed = false;
       const next: VisibleTask[] = [];
 
-      for (const item of current) {
-        const updated = incoming.get(item.task.id);
-        seen.add(item.task.id);
-
-        if (!updated) {
-          if (item.phase === "exit") {
-            next.push(item);
-          } else {
-            changed = true;
-            next.push({ task: item.task, phase: "exit" });
-          }
+      for (const task of orderedTasks) {
+        const existing = currentById.get(task.id);
+        if (!existing) {
+          changed = true;
+          next.push({ task, phase: "enter" });
           continue;
         }
 
-        const phase: TaskPhase = item.phase === "exit" ? "enter" : item.phase;
-        if (phase !== item.phase || !tasksMatch(item.task, updated)) {
+        const phase: TaskPhase =
+          existing.phase === "exit" ? "enter" : existing.phase;
+        if (phase !== existing.phase || !tasksMatch(existing.task, task)) {
           changed = true;
-          next.push({ task: updated, phase });
+          next.push({ task, phase });
         } else {
-          next.push(item);
+          next.push(existing);
         }
       }
 
-      for (const task of tasks) {
-        if (seen.has(task.id)) continue;
+      for (const item of current) {
+        if (incomingIds.has(item.task.id)) continue;
         changed = true;
-        next.push({ task, phase: "enter" });
+        next.push(
+          item.phase === "exit" ? item : { task: item.task, phase: "exit" },
+        );
+      }
+
+      if (!changed) {
+        const previousOrder = current
+          .map((item) => `${item.task.id}:${item.phase}`)
+          .join("|");
+        const nextOrder = next
+          .map((item) => `${item.task.id}:${item.phase}`)
+          .join("|");
+        if (previousOrder !== nextOrder) changed = true;
       }
 
       return changed ? next : current;
     });
-  }, [tasks]);
+  }, [orderedTasks]);
 
   useEffect(() => {
     if (!visibleTasks.some((item) => item.phase === "exit")) return;
@@ -134,26 +162,57 @@ export function TaskList({
   }
 
   return (
-    <ul className="grid list-none grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {visibleTasks.map(({ task, phase }) => (
-        <li
-          key={task.id}
-          className={`min-w-0 ${
-            phase === "enter"
-              ? "animate-task-enter"
-              : phase === "exit"
-                ? "animate-task-exit pointer-events-none"
-                : ""
-          }`}
-        >
-          <TaskCard
-            task={task}
-            onToggleComplete={onToggleComplete}
-            onEdit={onEdit}
-            onDelete={onDelete}
-          />
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <div
+        role="group"
+        aria-label="Sort tasks"
+        className="border-border inline-flex rounded-lg border bg-white p-1"
+      >
+        {(
+          [
+            ["added", "Added"],
+            ["priority", "Priority"],
+          ] as const
+        ).map(([value, label]) => {
+          const selected = sort === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setSort(value)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition duration-200 ${
+                selected
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <ul className="grid list-none grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {visibleTasks.map(({ task, phase }) => (
+          <li
+            key={task.id}
+            className={`min-w-0 ${
+              phase === "enter"
+                ? "animate-task-enter"
+                : phase === "exit"
+                  ? "animate-task-exit pointer-events-none"
+                  : ""
+            }`}
+          >
+            <TaskCard
+              task={task}
+              onToggleComplete={onToggleComplete}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

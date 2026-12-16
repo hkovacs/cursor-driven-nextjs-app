@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useForm, type RegisterOptions } from "react-hook-form";
+import { parseDateInput } from "@/lib/task-dates";
 import { TaskPriority } from "@/types/task";
 
 /** Validation: required, maximum 100 characters. */
@@ -18,6 +19,8 @@ export interface AddTaskFormValues {
   title: string;
   description: string;
   priority: TaskPriority;
+  /** Value from an HTML date input, or an empty string when unset. */
+  dueDate: string;
 }
 
 /**
@@ -28,6 +31,7 @@ export interface AddTaskFormData {
   title: string;
   description?: string;
   priority: TaskPriority;
+  dueDate?: Date;
 }
 
 export interface AddTaskFormProps {
@@ -39,6 +43,7 @@ export interface AddTaskFieldRules {
   title: RegisterOptions<AddTaskFormValues, "title">;
   description: RegisterOptions<AddTaskFormValues, "description">;
   priority: RegisterOptions<AddTaskFormValues, "priority">;
+  dueDate: RegisterOptions<AddTaskFormValues, "dueDate">;
 }
 
 const priorityOptions = [
@@ -70,6 +75,12 @@ export const addTaskFieldRules: AddTaskFieldRules = {
       priorityOptions.some((option) => option === value) ||
       "Choose a priority.",
   },
+  dueDate: {
+    validate: (value) =>
+      !value ||
+      parseDateInput(value) !== undefined ||
+      "Enter a valid due date.",
+  },
 };
 
 const fieldClassName =
@@ -94,6 +105,7 @@ export function AddTaskForm({ onSubmit }: AddTaskFormProps) {
       title: "",
       description: "",
       priority: TaskPriority.Medium,
+      dueDate: "",
     },
   });
 
@@ -101,12 +113,14 @@ export function AddTaskForm({ onSubmit }: AddTaskFormProps) {
     setSubmitError(null);
     setIsSaving(true);
     const description = values.description.trim();
+    const dueDate = values.dueDate ? parseDateInput(values.dueDate) : undefined;
 
     try {
       await onSubmit({
         title: values.title.trim(),
         description: description.length > 0 ? description : undefined,
         priority: values.priority,
+        dueDate,
       });
       reset();
     } catch (error) {
@@ -170,6 +184,28 @@ export function AddTaskForm({ onSubmit }: AddTaskFormProps) {
           {errors.priority ? (
             <p id="task-priority-error" className="text-sm text-red-600">
               {errors.priority.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="task-due-date" className="text-sm font-medium">
+            Due date <span className="text-muted font-normal">optional</span>
+          </label>
+          <input
+            id="task-due-date"
+            type="date"
+            aria-invalid={errors.dueDate ? true : undefined}
+            aria-describedby={
+              errors.dueDate ? "task-due-date-error" : undefined
+            }
+            disabled={isSaving}
+            className={fieldClasses(Boolean(errors.dueDate))}
+            {...register("dueDate", addTaskFieldRules.dueDate)}
+          />
+          {errors.dueDate ? (
+            <p id="task-due-date-error" className="text-sm text-red-600">
+              {errors.dueDate.message}
             </p>
           ) : null}
         </div>

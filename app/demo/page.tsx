@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AddTaskForm, type AddTaskFormData } from "@/components/AddTaskForm";
+import { loadTasks, saveTasks } from "@/lib/task-storage";
 import {
   TaskFilter,
   type CompletionFilter,
@@ -19,6 +20,7 @@ const sampleTasks: Task[] = [
     priority: TaskPriority.High,
     createdAt: new Date("2026-12-01T09:00:00.000Z"),
     updatedAt: new Date("2026-12-01T09:00:00.000Z"),
+    dueDate: new Date(2026, 11, 1),
     category: "work",
   },
   {
@@ -29,6 +31,7 @@ const sampleTasks: Task[] = [
     priority: TaskPriority.Medium,
     createdAt: new Date("2026-12-03T09:00:00.000Z"),
     updatedAt: new Date("2026-12-03T09:00:00.000Z"),
+    dueDate: new Date(2026, 11, 20),
   },
   {
     id: "33333333-3333-4333-8333-333333333333",
@@ -69,6 +72,7 @@ const sampleTasks: Task[] = [
 
 export default function DemoPage() {
   const [tasks, setTasks] = useState<Task[]>(sampleTasks);
+  const [hydrated, setHydrated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState("Showing sample tasks");
   const [status, setStatus] = useState<CompletionFilter>("all");
@@ -89,6 +93,22 @@ export default function DemoPage() {
   );
 
   const filtersActive = status !== "all" || priority !== "all";
+
+  useEffect(() => {
+    const stored = loadTasks(sampleTasks);
+    setTasks(stored);
+    setNotice(
+      stored === sampleTasks
+        ? "Showing sample tasks"
+        : "Tasks restored from this browser",
+    );
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveTasks(tasks);
+  }, [hydrated, tasks]);
 
   function handleToggleComplete(id: string) {
     setTasks((current) =>
@@ -118,6 +138,7 @@ export default function DemoPage() {
       description: data.description,
       completed: false,
       priority: data.priority,
+      dueDate: data.dueDate,
       createdAt,
       updatedAt: createdAt,
     };

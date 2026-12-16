@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { parseDateInput } from "@/lib/task-dates";
 import { tasks } from "@/lib/tasks";
 import { TaskPriority, type Task } from "@/types/task";
 
@@ -25,6 +26,8 @@ export interface CreateTaskRequest {
   title: string;
   description?: string;
   priority: TaskPriority;
+  /** Calendar date in `yyyy-mm-dd` form. */
+  dueDate?: string;
 }
 
 /**
@@ -47,6 +50,13 @@ export const createTaskSchema = z.object({
     TaskPriority,
     'Priority must be "low", "medium", or "high".',
   ),
+  dueDate: z
+    .string("Due date must be a date.")
+    .trim()
+    .refine((value) => parseDateInput(value) !== undefined, {
+      message: "Enter a valid due date.",
+    })
+    .optional(),
 });
 
 export type CreateTaskData = z.infer<typeof createTaskSchema>;
@@ -196,10 +206,14 @@ export async function POST(
 
     const now = new Date();
     const description = parsed.data.description;
+    const dueDate = parsed.data.dueDate
+      ? parseDateInput(parsed.data.dueDate)
+      : undefined;
     const task: Task = {
       id: crypto.randomUUID(),
       title: parsed.data.title,
       ...(description ? { description } : {}),
+      ...(dueDate ? { dueDate } : {}),
       completed: false,
       priority: parsed.data.priority,
       createdAt: now,

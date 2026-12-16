@@ -19,6 +19,7 @@ export enum TaskPriority {
  * - `completed` defaults to `false` when a task is created.
  * - `priority` must be a {@link TaskPriority} value.
  * - `createdAt` and `updatedAt` are required timestamps.
+ * - `dueDate`, when present, is a calendar date.
  * - `category` is optional.
  */
 export interface Task {
@@ -65,6 +66,13 @@ export interface Task {
    * and updated whenever the task changes.
    */
   updatedAt: Date;
+
+  /**
+   * Calendar date the task should be finished.
+   * Validation: optional. When set, must be a real calendar date.
+   * A task is overdue when this date is before today and the task is not completed.
+   */
+  dueDate?: Date;
 
   /**
    * Optional grouping label (for example "work" or "personal").

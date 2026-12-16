@@ -1,5 +1,6 @@
 "use client";
 
+import { isOverdue } from "@/lib/task-dates";
 import type { Task } from "@/types/task";
 import { TaskPriority } from "@/types/task";
 
@@ -48,9 +49,15 @@ export function TaskCard({
   const priority = priorityStyles[task.priority];
   const checkboxId = `task-${task.id}-completed`;
   const createdLabel = formatCreatedAt(task.createdAt);
+  const overdue = isOverdue(task);
+  const dueLabel = task.dueDate ? formatCreatedAt(task.dueDate) : null;
 
   return (
-    <article className="border-border @container flex h-full gap-3 rounded-xl border bg-white p-4 shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md @sm:gap-4 @sm:p-5">
+    <article
+      className={`@container flex h-full gap-3 rounded-xl border bg-white p-4 shadow-sm transition duration-300 ease-out hover:-translate-y-0.5 hover:shadow-md @sm:gap-4 @sm:p-5 ${
+        task.completed ? "opacity-60" : "opacity-100"
+      } ${overdue ? "border-red-400" : "border-border"}`}
+    >
       <div
         className={`w-1 shrink-0 self-stretch rounded-full ${priority.bar}`}
         aria-hidden
@@ -70,8 +77,12 @@ export function TaskCard({
             <div className="flex flex-wrap items-center gap-2">
               <label
                 htmlFor={checkboxId}
-                className={`cursor-pointer text-base font-medium transition-colors duration-200 ${
-                  task.completed ? "text-muted line-through" : "text-foreground"
+                className={`cursor-pointer text-base font-medium transition-all duration-300 ${
+                  task.completed
+                    ? "text-muted line-through decoration-2"
+                    : overdue
+                      ? "text-red-700"
+                      : "text-foreground"
                 }`}
               >
                 {task.title}
@@ -93,11 +104,25 @@ export function TaskCard({
               </p>
             ) : null}
 
-            <p className="text-muted text-xs">
+            <p className="text-muted text-xs transition-colors duration-300">
               Created{" "}
               <time dateTime={task.createdAt.toISOString()}>
                 {createdLabel}
               </time>
+              {dueLabel && task.dueDate ? (
+                <>
+                  {" "}
+                  ·{" "}
+                  <span
+                    className={overdue ? "font-medium text-red-600" : undefined}
+                  >
+                    {overdue ? "Overdue" : "Due"}{" "}
+                    <time dateTime={task.dueDate.toISOString()}>
+                      {dueLabel}
+                    </time>
+                  </span>
+                </>
+              ) : null}
             </p>
           </div>
         </div>
