@@ -1,6 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ErrorMessage, FieldError } from "@/components/ErrorMessage";
+import { Loading } from "@/components/Loading";
+import { useToast } from "@/components/ToastProvider";
+import { networkError, parseApiError } from "@/lib/api-error";
+import { validateDescription, validateTitle } from "@/lib/task-form";
+import type { AppError } from "@/types/api-error";
 
 type FilterState = {
   status: string;
@@ -14,10 +20,7 @@ type CreateFormState = {
   priority: string;
 };
 
-type ApiFieldError = {
-  field: string;
-  message: string;
-};
+type PendingFetch = "all" | "filters" | null;
 
 const emptyCreateForm: CreateFormState = {
   title: "",
@@ -25,74 +28,65 @@ const emptyCreateForm: CreateFormState = {
   priority: "medium",
 };
 
-function readApiError(payload: unknown): {
-  message: string;
-  details: ApiFieldError[];
-} {
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    !("error" in payload) ||
-    !payload.error ||
-    typeof payload.error !== "object"
-  ) {
-    return { message: "Request failed.", details: [] };
-  }
-
-  const error = payload.error;
-  const message =
-    "message" in error && typeof error.message === "string"
-      ? error.message
-      : "Request failed.";
-  const details =
-    "details" in error && Array.isArray(error.details)
-      ? error.details.flatMap((detail) => {
-          if (
-            !detail ||
-            typeof detail !== "object" ||
-            !("field" in detail) ||
-            !("message" in detail) ||
-            typeof detail.field !== "string" ||
-            typeof detail.message !== "string"
-          ) {
-            return [];
-          }
-          return [{ field: detail.field, message: detail.message }];
-        })
-      : [];
-
-  return { message, details };
-}
-
 const emptyFilters: FilterState = {
   status: "",
   priority: "",
   search: "",
 };
 
+const fieldClassName =
+  "w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none transition duration-200 focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60";
+
+function inputClass(invalid: boolean): string {
+  return invalid
+    ? `${fieldClassName} border-red-400 focus:border-red-500 focus:ring-red-500/20`
+    : `${fieldClassName} border-border focus:border-slate-900 focus:ring-slate-900/15`;
+}
+
 export default function ApiTestPage() {
+  const { notify } = useToast();
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const [loading, setLoading] = useState(false);
+  const [pendingFetch, setPendingFetch] = useState<PendingFetch>(null);
   const [statusCode, setStatusCode] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<AppError | null>(null);
   const [body, setBody] = useState<unknown>(null);
   const [createForm, setCreateForm] =
     useState<CreateFormState>(emptyCreateForm);
   const [creating, setCreating] = useState(false);
-  const [createStatus, setCreateStatus] = useState<number | null>(null);
-  const [createMessage, setCreateMessage] = useState<string | null>(null);
-  const [createErrors, setCreateErrors] = useState<ApiFieldError[]>([]);
+  const [createAttempted, setCreateAttempted] = useState(false);
+  const [touched, setTouched] = useState({ title: false, description: false });
+  const [createError, setCreateError] = useState<AppError | null>(null);
   const [createBody, setCreateBody] = useState<unknown>(null);
 
-  async function fetchTasks(nextFilters: FilterState) {
-    setLoading(true);
-    setError(null);
+  const titleError = validateTitle(createForm.title);
+  const descriptionError = validateDescription(createForm.description);
+  const showTitleError = (touched.title || createAttempted) && titleError;
+  const showDescriptionError =
+    (touched.description || createAttempted) && descriptionError;
+  const serverTitleError = createError?.details.find(
+    (detail) => detail.field === "title",
+  )?.message;
+  const serverDescriptionError = createError?.details.find(
+    (detail) => detail.field === "description",
+  )?.message;
+  const serverPriorityError = createError?.details.find(
+    (detail) => detail.field === "priority",
+  )?.message;
+
+  async function fetchTasks(
+    nextFilters: FilterState,
+    action: PendingFetch,
+    quiet = false,
+  ) {
+    if (!quiet) setPendingFetch(action);
+    setListError(null);
 
     const params = new URLSearchParams();
     if (nextFilters.status) params.set("status", nextFilters.status);
     if (nextFilters.priority) params.set("priority", nextFilters.priority);
-    if (nextFilters.search.trim())
+    if (nextFilters.search.trim()) {
       params.set("search", nextFilters.search.trim());
+    }
 
     const query = params.toString();
 
@@ -104,24 +98,37 @@ export default function ApiTestPage() {
       setStatusCode(response.status);
       setBody(payload);
       if (!response.ok) {
-        setError(readApiError(payload).message);
+        const error = parseApiError(payload, response.status);
+        setListError(error);
+        notify({ tone: "error", message: error.message });
       }
-    } catch (cause) {
+    } catch {
       setStatusCode(null);
       setBody(null);
-      setError(
-        cause instanceof Error ? cause.message : "Could not reach the API.",
-      );
+      const error = networkError();
+      setListError(error);
+      notify({ tone: "error", message: error.message });
     } finally {
-      setLoading(false);
+      if (!quiet) setPendingFetch(null);
     }
   }
 
   async function createTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setCreateAttempted(true);
+    setCreateError(null);
+
+    if (titleError || descriptionError) {
+      const fieldId = titleError ? "api-task-title" : "api-task-description";
+      document.getElementById(fieldId)?.focus();
+      notify({
+        tone: "error",
+        message: "Please check the highlighted fields and try again.",
+      });
+      return;
+    }
+
     setCreating(true);
-    setCreateMessage(null);
-    setCreateErrors([]);
 
     try {
       const response = await fetch("/api/tasks", {
@@ -136,33 +143,31 @@ export default function ApiTestPage() {
         }),
       });
       const payload: unknown = await response.json();
-      setCreateStatus(response.status);
       setCreateBody(payload);
 
       if (!response.ok) {
-        const apiError = readApiError(payload);
-        setCreateMessage(apiError.message);
-        setCreateErrors(apiError.details);
+        const error = parseApiError(payload, response.status);
+        setCreateError(error);
+        notify({ tone: "error", message: error.message });
         return;
       }
 
-      setCreateMessage("Task created.");
       setCreateForm(emptyCreateForm);
-      await fetchTasks(filters);
-    } catch (cause) {
-      setCreateStatus(null);
+      setCreateAttempted(false);
+      setTouched({ title: false, description: false });
+      notify({ tone: "success", message: "Task created." });
+      await fetchTasks(filters, null, true);
+    } catch {
+      const error = networkError();
       setCreateBody(null);
-      setCreateMessage(
-        cause instanceof Error ? cause.message : "Could not reach the API.",
-      );
+      setCreateError(error);
+      notify({ tone: "error", message: error.message });
     } finally {
       setCreating(false);
     }
   }
 
-  function fieldError(field: string) {
-    return createErrors.find((item) => item.field === field)?.message;
-  }
+  const loading = pendingFetch !== null;
 
   return (
     <section className="space-y-6">
@@ -173,9 +178,10 @@ export default function ApiTestPage() {
 
       <form
         className="border-border space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5"
+        aria-busy={loading}
         onSubmit={(event) => {
           event.preventDefault();
-          void fetchTasks(filters);
+          void fetchTasks(filters, "filters");
         }}
       >
         <div className="grid gap-4 sm:grid-cols-3">
@@ -183,13 +189,14 @@ export default function ApiTestPage() {
             Status
             <select
               value={filters.status}
+              disabled={loading}
               onChange={(event) =>
                 setFilters((current) => ({
                   ...current,
                   status: event.target.value,
                 }))
               }
-              className="border-border w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/15"
+              className={inputClass(false)}
             >
               <option value="">Any</option>
               <option value="pending">Pending</option>
@@ -201,13 +208,14 @@ export default function ApiTestPage() {
             Priority
             <select
               value={filters.priority}
+              disabled={loading}
               onChange={(event) =>
                 setFilters((current) => ({
                   ...current,
                   priority: event.target.value,
                 }))
               }
-              className="border-border w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/15"
+              className={inputClass(false)}
             >
               <option value="">Any</option>
               <option value="low">Low</option>
@@ -222,13 +230,14 @@ export default function ApiTestPage() {
               type="search"
               value={filters.search}
               placeholder="Title or description"
+              disabled={loading}
               onChange={(event) =>
                 setFilters((current) => ({
                   ...current,
                   search: event.target.value,
                 }))
               }
-              className="border-border w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:border-slate-900 focus:ring-2 focus:ring-slate-900/15"
+              className={inputClass(false)}
             />
           </label>
         </div>
@@ -237,106 +246,133 @@ export default function ApiTestPage() {
           <button
             type="button"
             disabled={loading}
-            onClick={() => void fetchTasks(emptyFilters)}
+            onClick={() => void fetchTasks(emptyFilters, "all")}
             className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white transition duration-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Fetch all tasks
+            {pendingFetch === "all" ? (
+              <Loading label="Loading tasks" />
+            ) : (
+              "Fetch all tasks"
+            )}
           </button>
           <button
             type="submit"
             disabled={loading}
             className="border-border rounded-lg border bg-white px-3 py-1.5 text-sm font-medium transition duration-200 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Apply filters
+            {pendingFetch === "filters" ? (
+              <Loading label="Applying filters" />
+            ) : (
+              "Apply filters"
+            )}
           </button>
         </div>
       </form>
 
       <form
         className="border-border space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5"
+        aria-busy={creating}
         onSubmit={(event) => void createTask(event)}
       >
         <h2 className="text-base font-semibold">Create a task</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-sm font-medium">
-            Title
+          <div className="space-y-1.5">
+            <label htmlFor="api-task-title" className="text-sm font-medium">
+              Title
+            </label>
             <input
+              id="api-task-title"
               value={createForm.title}
-              onChange={(event) =>
-                setCreateForm((current) => ({
-                  ...current,
-                  title: event.target.value,
-                }))
+              onChange={(event) => {
+                const title = event.target.value;
+                setTouched((current) => ({ ...current, title: true }));
+                setCreateForm((current) => ({ ...current, title }));
+                setCreateError(null);
+              }}
+              aria-invalid={
+                showTitleError || serverTitleError ? true : undefined
               }
-              aria-invalid={fieldError("title") ? true : undefined}
+              aria-describedby={
+                showTitleError || serverTitleError
+                  ? "api-task-title-error"
+                  : undefined
+              }
               disabled={creating}
-              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:ring-2 disabled:opacity-60 ${
-                fieldError("title")
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                  : "border-border focus:border-slate-900 focus:ring-slate-900/15"
-              }`}
+              className={inputClass(
+                Boolean(showTitleError || serverTitleError),
+              )}
             />
-            {fieldError("title") ? (
-              <span className="block text-sm font-normal text-red-600">
-                {fieldError("title")}
-              </span>
-            ) : null}
-          </label>
+            <FieldError
+              id="api-task-title-error"
+              message={showTitleError || serverTitleError}
+            />
+          </div>
 
-          <label className="space-y-1.5 text-sm font-medium">
-            Priority
+          <div className="space-y-1.5">
+            <label htmlFor="api-task-priority" className="text-sm font-medium">
+              Priority
+            </label>
             <select
+              id="api-task-priority"
               value={createForm.priority}
-              onChange={(event) =>
-                setCreateForm((current) => ({
-                  ...current,
-                  priority: event.target.value,
-                }))
+              onChange={(event) => {
+                const priority = event.target.value;
+                setCreateForm((current) => ({ ...current, priority }));
+                setCreateError(null);
+              }}
+              aria-invalid={serverPriorityError ? true : undefined}
+              aria-describedby={
+                serverPriorityError ? "api-task-priority-error" : undefined
               }
-              aria-invalid={fieldError("priority") ? true : undefined}
               disabled={creating}
-              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:ring-2 disabled:opacity-60 ${
-                fieldError("priority")
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                  : "border-border focus:border-slate-900 focus:ring-slate-900/15"
-              }`}
+              className={inputClass(Boolean(serverPriorityError))}
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            {fieldError("priority") ? (
-              <span className="block text-sm font-normal text-red-600">
-                {fieldError("priority")}
-              </span>
-            ) : null}
-          </label>
+            <FieldError
+              id="api-task-priority-error"
+              message={serverPriorityError}
+            />
+          </div>
 
-          <label className="space-y-1.5 text-sm font-medium sm:col-span-2">
-            Description <span className="text-muted font-normal">optional</span>
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="api-task-description"
+              className="text-sm font-medium"
+            >
+              Description{" "}
+              <span className="text-muted font-normal">optional</span>
+            </label>
             <textarea
+              id="api-task-description"
               rows={3}
               value={createForm.description}
-              onChange={(event) =>
-                setCreateForm((current) => ({
-                  ...current,
-                  description: event.target.value,
-                }))
+              onChange={(event) => {
+                const description = event.target.value;
+                setTouched((current) => ({ ...current, description: true }));
+                setCreateForm((current) => ({ ...current, description }));
+                setCreateError(null);
+              }}
+              aria-invalid={
+                showDescriptionError || serverDescriptionError
+                  ? true
+                  : undefined
               }
-              aria-invalid={fieldError("description") ? true : undefined}
+              aria-describedby={
+                showDescriptionError || serverDescriptionError
+                  ? "api-task-description-error"
+                  : undefined
+              }
               disabled={creating}
-              className={`w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm font-normal outline-none focus:ring-2 disabled:opacity-60 ${
-                fieldError("description")
-                  ? "border-red-400 focus:border-red-500 focus:ring-red-500/20"
-                  : "border-border focus:border-slate-900 focus:ring-slate-900/15"
-              }`}
+              className={`${inputClass(Boolean(showDescriptionError || serverDescriptionError))} resize-y`}
             />
-            {fieldError("description") ? (
-              <span className="block text-sm font-normal text-red-600">
-                {fieldError("description")}
-              </span>
-            ) : null}
-          </label>
+            <FieldError
+              id="api-task-description-error"
+              message={showDescriptionError || serverDescriptionError}
+            />
+          </div>
         </div>
 
         <button
@@ -344,26 +380,14 @@ export default function ApiTestPage() {
           disabled={creating}
           className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white transition duration-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {creating ? "Creating…" : "Create task"}
+          {creating ? <Loading label="Creating" /> : "Create task"}
         </button>
 
-        {createMessage ? (
-          <p
-            role="status"
-            className={`text-sm ${createStatus === 201 ? "text-green-700" : "text-red-600"}`}
-          >
-            {createStatus ? `${createStatus}: ` : ""}
-            {createMessage}
-          </p>
-        ) : null}
-        {createErrors.length > 0 ? (
-          <ul className="list-disc space-y-1 pl-5 text-sm text-red-600">
-            {createErrors.map((item) => (
-              <li key={`${item.field}-${item.message}`}>
-                {item.field}: {item.message}
-              </li>
-            ))}
-          </ul>
+        {createError ? (
+          <ErrorMessage
+            message={createError.message}
+            details={createError.details}
+          />
         ) : null}
         {createBody !== null ? (
           <pre className="overflow-auto rounded-xl bg-slate-950 p-4 text-sm leading-relaxed text-slate-100">
@@ -372,23 +396,26 @@ export default function ApiTestPage() {
         ) : null}
       </form>
 
-      {error ? (
-        <p role="alert" className="text-sm text-red-600">
-          {statusCode ? `${statusCode}: ` : ""}
-          {error}
-        </p>
+      {listError ? (
+        <ErrorMessage message={listError.message} details={listError.details} />
       ) : null}
 
       <div className="space-y-2">
-        {loading ? <p className="text-muted text-sm">Loading…</p> : null}
         <p className="text-sm font-medium">
           Response
           {statusCode ? (
             <span className="text-muted font-normal"> · HTTP {statusCode}</span>
           ) : null}
         </p>
-        <pre className="overflow-auto rounded-xl bg-slate-950 p-4 text-sm leading-relaxed text-slate-100">
-          {body === null ? "No response yet." : JSON.stringify(body, null, 2)}
+        <pre
+          className="overflow-auto rounded-xl bg-slate-950 p-4 text-sm leading-relaxed text-slate-100"
+          aria-busy={loading}
+        >
+          {loading
+            ? "Loading…"
+            : body === null
+              ? "No response yet."
+              : JSON.stringify(body, null, 2)}
         </pre>
       </div>
     </section>

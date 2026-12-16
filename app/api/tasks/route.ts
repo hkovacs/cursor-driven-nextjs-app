@@ -2,22 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseDateInput } from "@/lib/task-dates";
 import { tasks } from "@/lib/tasks";
+import type { ApiErrorBody, ApiErrorDetail } from "@/types/api-error";
 import { TaskPriority, type Task } from "@/types/task";
 
 type TaskStatusFilter = "completed" | "pending";
-
-interface ApiErrorDetail {
-  field: string;
-  message: string;
-}
-
-interface ApiErrorResponse {
-  error: {
-    code: "VALIDATION_ERROR" | "INTERNAL_ERROR";
-    message: string;
-    details?: ApiErrorDetail[];
-  };
-}
 
 const taskPriorities = new Set<string>(Object.values(TaskPriority));
 
@@ -63,11 +51,11 @@ export type CreateTaskData = z.infer<typeof createTaskSchema>;
 
 function errorResponse(
   status: number,
-  code: ApiErrorResponse["error"]["code"],
+  code: ApiErrorBody["error"]["code"],
   message: string,
   details?: ApiErrorDetail[],
 ) {
-  const body: ApiErrorResponse = { error: { code, message, details } };
+  const body: ApiErrorBody = { error: { code, message, details } };
   return NextResponse.json(body, { status });
 }
 
@@ -144,7 +132,7 @@ function matchesFilters(
  */
 export async function GET(
   request: NextRequest,
-): Promise<NextResponse<Task[] | ApiErrorResponse>> {
+): Promise<NextResponse<Task[] | ApiErrorBody>> {
   try {
     const filters = readFilters(request.nextUrl.searchParams);
     if (filters.details.length > 0) {
@@ -177,7 +165,7 @@ export async function GET(
  */
 export async function POST(
   request: NextRequest,
-): Promise<NextResponse<Task | ApiErrorResponse>> {
+): Promise<NextResponse<Task | ApiErrorBody>> {
   try {
     let payload: unknown;
     try {

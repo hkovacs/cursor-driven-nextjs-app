@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "@/components/EmptyState";
+import { Loading } from "@/components/Loading";
 import { TaskCard } from "@/components/TaskCard";
 import { TaskPriority, type Task } from "@/types/task";
 
@@ -135,30 +137,11 @@ export function TaskList({
   }, [visibleTasks]);
 
   if (isLoading) {
-    return (
-      <div
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
-        aria-busy="true"
-        aria-live="polite"
-      >
-        <p className="sr-only">Loading tasks</p>
-        {Array.from({ length: 6 }, (_, index) => (
-          <div
-            key={index}
-            className="border-border h-40 animate-pulse rounded-xl border bg-white"
-          />
-        ))}
-      </div>
-    );
+    return <Loading label="Loading tasks" skeleton />;
   }
 
   if (visibleTasks.length === 0) {
-    return (
-      <div className="border-border rounded-xl border border-dashed px-6 py-16 text-center">
-        <p className="text-base font-medium">{emptyTitle}</p>
-        <p className="text-muted mt-1 text-sm">{emptyDescription}</p>
-      </div>
-    );
+    return <EmptyState title={emptyTitle} description={emptyDescription} />;
   }
 
   return (

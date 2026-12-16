@@ -138,6 +138,7 @@ export function TaskCard({
           <button
             type="button"
             onClick={() => onDelete(task.id)}
+            aria-label={`Delete ${task.title}`}
             className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-700 transition duration-200 hover:border-red-300 hover:bg-red-50"
           >
             Delete

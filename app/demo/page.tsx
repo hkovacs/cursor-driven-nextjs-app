@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AddTaskForm, type AddTaskFormData } from "@/components/AddTaskForm";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { loadTasks, saveTasks } from "@/lib/task-storage";
 import {
   TaskFilter,
@@ -9,6 +10,7 @@ import {
   type PriorityFilter,
 } from "@/components/TaskFilter";
 import { TaskList } from "@/components/TaskList";
+import { useToast } from "@/components/ToastProvider";
 import { TaskPriority, type Task } from "@/types/task";
 
 const sampleTasks: Task[] = [
@@ -70,13 +72,17 @@ const sampleTasks: Task[] = [
   },
 ];
 
+type PendingConfirm = { kind: "delete"; task: Task } | { kind: "clear" } | null;
+
 export default function DemoPage() {
+  const { notify } = useToast();
   const [tasks, setTasks] = useState<Task[]>(sampleTasks);
   const [hydrated, setHydrated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState("Showing sample tasks");
   const [status, setStatus] = useState<CompletionFilter>("all");
   const [priority, setPriority] = useState<PriorityFilter>("all");
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
 
   const visibleTasks = useMemo(
     () =>
@@ -122,12 +128,33 @@ export default function DemoPage() {
 
   function handleEdit(id: string) {
     const task = tasks.find((item) => item.id === id);
-    setNotice(task ? `Edit requested for “${task.title}”` : "Edit requested");
+    notify({
+      tone: "info",
+      message: task
+        ? `Editing “${task.title}” isn't available yet.`
+        : "Editing isn't available yet.",
+    });
   }
 
   function handleDelete(id: string) {
-    setTasks((current) => current.filter((task) => task.id !== id));
-    setNotice("Task removed");
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
+    setPendingConfirm({ kind: "delete", task });
+  }
+
+  function confirmPending() {
+    if (!pendingConfirm) return;
+
+    if (pendingConfirm.kind === "delete") {
+      const { task } = pendingConfirm;
+      setTasks((current) => current.filter((item) => item.id !== task.id));
+      notify({ tone: "success", message: `Deleted “${task.title}”.` });
+    } else {
+      setTasks([]);
+      notify({ tone: "success", message: "All tasks cleared." });
+    }
+
+    setPendingConfirm(null);
   }
 
   function handleCreate(data: AddTaskFormData) {
@@ -143,7 +170,7 @@ export default function DemoPage() {
       updatedAt: createdAt,
     };
     setTasks((current) => [...current, task]);
-    setNotice(`Added “${data.title}”`);
+    notify({ tone: "success", message: `Added “${data.title}”.` });
   }
 
   return (
@@ -156,11 +183,9 @@ export default function DemoPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => {
-              setTasks([]);
-              setNotice("All tasks cleared");
-            }}
-            className="border-border rounded-lg border bg-white px-3 py-1.5 text-sm font-medium transition duration-200 hover:bg-slate-50"
+            onClick={() => setPendingConfirm({ kind: "clear" })}
+            disabled={tasks.length === 0}
+            className="border-border rounded-lg border bg-white px-3 py-1.5 text-sm font-medium transition duration-200 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Clear
           </button>
@@ -198,6 +223,23 @@ export default function DemoPage() {
         onToggleComplete={handleToggleComplete}
         onEdit={handleEdit}
         onDelete={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={
+          pendingConfirm?.kind === "delete"
+            ? `Delete “${pendingConfirm.task.title}”?`
+            : "Clear all tasks?"
+        }
+        description={
+          pendingConfirm?.kind === "delete"
+            ? "This removes the task from this browser. You can't undo it."
+            : "This removes every task saved in this browser. You can't undo it."
+        }
+        confirmLabel={pendingConfirm?.kind === "clear" ? "Clear all" : "Delete"}
+        onConfirm={confirmPending}
+        onCancel={() => setPendingConfirm(null)}
       />
     </section>
   );
