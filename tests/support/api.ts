@@ -35,7 +35,8 @@ export function isTaskJson(value: unknown): value is TaskJson {
   if (!value || typeof value !== "object") return false;
   const task = value as Record<string, unknown>;
   const descriptionOk =
-    task.description === undefined || typeof task.description === "string";
+    task.description === undefined ||
+    (typeof task.description === "string" && task.description.length <= 500);
   const dueDateOk = task.dueDate === undefined || isIsoDate(task.dueDate);
   const categoryOk =
     task.category === undefined || typeof task.category === "string";
@@ -47,7 +48,6 @@ export function isTaskJson(value: unknown): value is TaskJson {
     task.title.trim().length > 0 &&
     task.title.length <= 100 &&
     descriptionOk &&
-    (task.description === undefined || task.description.length <= 500) &&
     typeof task.completed === "boolean" &&
     typeof task.priority === "string" &&
     PRIORITIES.has(task.priority) &&

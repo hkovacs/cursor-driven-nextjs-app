@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [
+const pageLinks = [
   { href: "/", label: "Home" },
   { href: "/demo", label: "Demo" },
   { href: "/api-test", label: "API Test" },
-  { href: "/api/tasks", label: "Tasks" },
 ] as const;
+
+const tasksHref = "/api/tasks";
 
 export function NavBar() {
   const pathname = usePathname();
@@ -24,7 +25,7 @@ export function NavBar() {
         </Link>
         <nav aria-label="Main">
           <ul className="flex flex-wrap items-center justify-end gap-1">
-            {links.map((link) => {
+            {pageLinks.map((link) => {
               const active = pathname === link.href;
               const className = `rounded-lg px-3 py-1.5 text-sm font-medium transition duration-200 ${
                 active
@@ -33,26 +34,29 @@ export function NavBar() {
               }`;
               return (
                 <li key={link.href}>
-                  {link.href.startsWith("/api/") ? (
-                    <a
-                      href={link.href}
-                      aria-current={active ? "page" : undefined}
-                      className={className}
-                    >
-                      {link.label}
-                    </a>
-                  ) : (
-                    <Link
-                      href={link.href}
-                      aria-current={active ? "page" : undefined}
-                      className={className}
-                    >
-                      {link.label}
-                    </Link>
-                  )}
+                  <Link
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={className}
+                  >
+                    {link.label}
+                  </Link>
                 </li>
               );
             })}
+            <li>
+              <a
+                href={tasksHref}
+                aria-current={pathname === tasksHref ? "page" : undefined}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition duration-200 ${
+                  pathname === tasksHref
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                Tasks
+              </a>
+            </li>
           </ul>
         </nav>
       </div>
