@@ -9,6 +9,8 @@
 
 Task Manager is a portfolio task app built with Next.js 15. The interface, REST route, and test suite were produced with [Cursor](https://cursor.com), an AI coding assistant. The running application does not call a language model. Tasks on the demo board stay in the browser. Tasks created through the API stay in the server process until it restarts.
 
+The deployed site is [https://cursor-driven-nextjs-app.vercel.app/](https://cursor-driven-nextjs-app.vercel.app/).
+
 ## Features
 
 The AI assistant was used to design the component boundaries, implement the UI and API, and write the Playwright coverage. The product behavior below is what the app actually does.
@@ -190,6 +192,8 @@ Failed requests use one body:
 `code` is `VALIDATION_ERROR` or `INTERNAL_ERROR`.
 
 ## Deployment
+
+The Vercel demo site is [https://cursor-driven-nextjs-app.vercel.app/](https://cursor-driven-nextjs-app.vercel.app/).
 
 Production follows the GitHub default branch, which is `master`. The workflow also deploys `main` if the branch is renamed. Pull requests from this repository get a preview deployment. Playwright, lint, and the TypeScript check run first; the deploy job starts only after that job succeeds.
 
