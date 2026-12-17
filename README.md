@@ -9,7 +9,8 @@
 
 Task Manager is a portfolio task app built with Next.js 15. The interface, REST route, and test suite were produced with [Cursor](https://cursor.com), an AI coding assistant. The running application does not call a language model. Tasks on the demo board stay in the browser. Tasks created through the API stay in the server process until it restarts.
 
-The deployed site is <a href="https://cursor-driven-nextjs-app.vercel.app/" target="_blank" rel="noopener noreferrer">https://cursor-driven-nextjs-app.vercel.app/</a>.
+The deployed site is  [https://cursor-driven-nextjs-app.vercel.app/](https://cursor-driven-nextjs-app.vercel.app/) (`Ctrl`/`Cmd` + click to open in a new tab).
+
 
 ## Features
 
@@ -54,7 +55,8 @@ npx playwright install chromium
 npm run dev
 ```
 
-Open <a href="http://localhost:3000" target="_blank" rel="noopener noreferrer">http://localhost:3000</a>.
+Open [http://localhost:3000](http://localhost:3000) (`Ctrl`/`Cmd` + click to open in a new tab).
+
 
 | Path | What it is |
 | --- | --- |
@@ -193,7 +195,7 @@ Failed requests use one body:
 
 ## Deployment
 
-The Vercel demo site is <a href="https://cursor-driven-nextjs-app.vercel.app/" target="_blank" rel="noopener noreferrer">https://cursor-driven-nextjs-app.vercel.app/</a>.
+The Vercel demo site is  [https://cursor-driven-nextjs-app.vercel.app/](https://cursor-driven-nextjs-app.vercel.app/) (`Ctrl`/`Cmd` + click to open in a new tab).
 
 Production follows the GitHub default branch, which is `master`. The workflow also deploys `main` if the branch is renamed. Pull requests from this repository get a preview deployment. Playwright, lint, and the TypeScript check run first; the deploy job starts only after that job succeeds.
 
